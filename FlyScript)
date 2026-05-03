@@ -1,0 +1,90 @@
+--[[
+      Invincible Fly Script (3 Speed Levels)
+      ปุ่มเปิด/ปิด และปุ่มปรับความเร็ว 3 ระดับ
+--]]
+
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local root = character:WaitForChild("HumanoidRootPart")
+local humanoid = character:WaitForChild("Humanoid")
+local camera = workspace.CurrentCamera
+local runService = game:GetService("RunService")
+
+local isFlying = false
+local speedLevel = 1
+local speeds = {60, 150, 400} -- ระดับ 1, 2, และ 3 (พุ่งแรงมาก!)
+
+-- === สร้าง UI บนมือถือ ===
+local ScreenGui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+ScreenGui.Name = "InvincibleGui"
+ScreenGui.ResetOnSpawn = false
+
+-- ปุ่มเปิด/ปิด
+local ToggleBtn = Instance.new("TextButton", ScreenGui)
+ToggleBtn.Size = UDim2.new(0, 100, 0, 50)
+ToggleBtn.Position = UDim2.new(0.5, -110, 0.8, 0)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+ToggleBtn.Text = "FLY: OFF"
+ToggleBtn.TextColor3 = Color3.new(1,1,1)
+ToggleBtn.Font = Enum.Font.SourceSansBold
+ToggleBtn.TextSize = 20
+
+-- ปุ่มปรับความเร็ว
+local SpeedBtn = Instance.new("TextButton", ScreenGui)
+SpeedBtn.Size = UDim2.new(0, 100, 0, 50)
+SpeedBtn.Position = UDim2.new(0.5, 10, 0.8, 0)
+SpeedBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+SpeedBtn.Text = "SPEED: 1"
+SpeedBtn.TextColor3 = Color3.new(1,1,1)
+SpeedBtn.Font = Enum.Font.SourceSansBold
+SpeedBtn.TextSize = 20
+
+-- ฟังก์ชันเปิด/ปิด
+ToggleBtn.MouseButton1Click:Connect(function()
+    isFlying = not isFlying
+    if isFlying then
+        ToggleBtn.Text = "FLY: ON"
+        ToggleBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 0)
+        humanoid.PlatformStand = true
+    else
+        ToggleBtn.Text = "FLY: OFF"
+        ToggleBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        humanoid.PlatformStand = false
+        if root:FindFirstChild("BodyVelocity") then root.BodyVelocity:Destroy() end
+        if root:FindFirstChild("BodyGyro") then root.BodyGyro:Destroy() end
+    end
+end)
+
+-- ฟังก์ชันเปลี่ยนความเร็ว (3 ระดับ)
+SpeedBtn.MouseButton1Click:Connect(function()
+    speedLevel = speedLevel + 1
+    if speedLevel > 3 then speedLevel = 1 end
+    SpeedBtn.Text = "SPEED: " .. speedLevel
+    
+    -- เปลี่ยนสีปุ่มตามความโหด
+    if speedLevel == 1 then SpeedBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    elseif speedLevel == 2 then SpeedBtn.BackgroundColor3 = Color3.fromRGB(200, 150, 0)
+    elseif speedLevel == 3 then SpeedBtn.BackgroundColor3 = Color3.fromRGB(255, 0, 255) end
+end)
+
+-- ระบบฟิสิกส์การบิน
+runService.RenderStepped:Connect(function()
+    if not isFlying then return end
+    
+    local bv = root:FindFirstChild("BodyVelocity") or Instance.new("BodyVelocity", root)
+    local bg = root:FindFirstChild("BodyGyro") or Instance.new("BodyGyro", root)
+    
+    bv.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+    bg.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+    bg.P = 10000
+
+    if humanoid.MoveDirection.Magnitude > 0 then
+        -- บินพุ่งตามทิศทางกล้อง
+        local direction = (humanoid.MoveDirection.Z * camera.CFrame.LookVector) + (humanoid.MoveDirection.X * camera.CFrame.RightVector)
+        bv.Velocity = direction.Unit * speeds[speedLevel]
+    else
+        bv.Velocity = Vector3.new(0, 0.1, 0) -- ลอยนิ่ง
+    end
+    
+    bg.CFrame = CFrame.new(root.Position, root.Position + camera.CFrame.LookVector)
+end)
